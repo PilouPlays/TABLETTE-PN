@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TABLETTE PN</title>
+  <style>
+    body { margin:0; font-family: Arial; background:#0b1220; color:white; }
+
+    .login {
+      display:flex; height:100vh; justify-content:center; align-items:center; flex-direction:column;
+      background: radial-gradient(circle at top, #1e293b, #0b1220);
+    }
+
+    input, select, button {
+      padding:10px; margin:5px; border-radius:8px; border:none;
+      background:#111827; color:white;
+    }
+
+    button { cursor:pointer; background:#2563eb; }
+    button:hover { background:#1d4ed8; }
+
+    .app { display:none; height:100vh; }
+
+    .container { display:flex; height:100%; }
+
+    .sidebar {
+      width:260px; background:#0f172a; padding:15px;
+      border-right:1px solid #1f2937;
+    }
+
+    .sidebar h3 { margin-bottom:10px; }
+
+    .sidebar button {
+      width:100%; margin:6px 0; text-align:left;
+      background:#111827;
+    }
+
+    .content { flex:1; padding:20px; overflow:auto; }
+
+    .card {
+      background:#111827;
+      padding:12px;
+      margin:10px 0;
+      border-radius:10px;
+      border:1px solid #1f2937;
+    }
+
+    .topbar {
+      padding:10px;
+      background:#0f172a;
+      border-bottom:1px solid #1f2937;
+      display:flex;
+      justify-content:space-between;
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login" id="login">
+  <h1>TABLETTE PN</h1>
+  <input id="user" placeholder="Identifiant" />
+  <input id="pass" type="password" placeholder="Mot de passe" />
+  <button onclick="login()">Connexion</button>
+</div>
+
+<!-- APP -->
+<div class="app" id="app">
+
+  <div class="topbar">
+    <div id="infoUser"></div>
+    <div>TABLETTE PN</div>
+  </div>
+
+  <div class="container">
+
+    <div class="sidebar">
+      <h3>MENU</h3>
+      <button onclick="show('ref')">Référentiel Employés</button>
+      <button onclick="show('rh')">Avancement RH</button>
+      <button onclick="show('session')">Session</button>
+      <button onclick="show('dossier')">Dossier</button>
+      <button onclick="show('fpr')">FPR</button>
+      <button id="adminBtn" style="display:none" onclick="show('acces')">Accès</button>
+      <button onclick="logout()">Déconnexion</button>
+    </div>
+
+    <div class="content">
+
+      <div id="ref" class="page">
+        <h2>Référentiel Employés</h2>
+        <button onclick="addEmployee()">+ Ajouter</button>
+        <div id="employees"></div>
+      </div>
+
+      <div id="rh" class="page" style="display:none">
+        <h2>Avancement RH</h2>
+        <button onclick="addRH()">+ Ajouter</button>
+        <div id="rhList"></div>
+      </div>
+
+      <div id="session" class="page" style="display:none">
+        <h2>Sessions</h2>
+        <button onclick="addSession()">+ Créer session</button>
+        <div id="sessions"></div>
+      </div>
+
+      <div id="dossier" class="page" style="display:none">
+        <h2>Dossier</h2>
+        <p>Module en développement</p>
+      </div>
+
+      <div id="fpr" class="page" style="display:none">
+        <h2>FPR (Mandats OPJ)</h2>
+        <button onclick="addFPR()">+ Nouveau mandat</button>
+        <div id="fprList"></div>
+      </div>
+
+      <div id="acces" class="page" style="display:none">
+        <h2>Gestion des accès (Admin)</h2>
+        <button onclick="addUser()">+ Ajouter utilisateur</button>
+        <div id="users"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------------- STORAGE ----------------
+let users = JSON.parse(localStorage.getItem("users")||"[]");
+let employees = JSON.parse(localStorage.getItem("employees")||"[]");
+let rh = JSON.parse(localStorage.getItem("rh")||"[]");
+let sessions = JSON.parse(localStorage.getItem("sessions")||"[]");
+let fpr = JSON.parse(localStorage.getItem("fpr")||"[]");
+
+const admin = { id:"2012", pass:"3007", role:"FONDATEUR" };
+let currentUser = null;
+
+function save(){
+  localStorage.setItem("users",JSON.stringify(users));
+  localStorage.setItem("employees",JSON.stringify(employees));
+  localStorage.setItem("rh",JSON.stringify(rh));
+  localStorage.setItem("sessions",JSON.stringify(sessions));
+  localStorage.setItem("fpr",JSON.stringify(fpr));
+}
+
+// ---------------- LOGIN ----------------
+function login(){
+  const u=document.getElementById("user").value;
+  const p=document.getElementById("pass").value;
+
+  if(u===admin.id && p===admin.pass){
+    currentUser=admin;
+  } else {
+    const found=users.find(x=>x.id===u && x.pass===p);
+    if(!found){alert("Erreur");return;}
+    currentUser=found;
+  }
+
+  document.getElementById("login").style.display="none";
+  document.getElementById("app").style.display="block";
+
+  document.getElementById("infoUser").innerText=currentUser.id+" - "+currentUser.role;
+
+  if(currentUser.role==="FONDATEUR"){
+    document.getElementById("adminBtn").style.display="block";
+  }
+
+  renderAll();
+}
+
+function logout(){location.reload();}
+
+// ---------------- NAV ----------------
+function show(id){
+  document.querySelectorAll(".page").forEach(p=>p.style.display="none");
+  document.getElementById(id).style.display="block";
+}
+
+// ---------------- EMPLOYES ----------------
+function addEmployee(){
+  const e={
+    nom:prompt("Nom"),
+    prenom:prompt("Prénom"),
+    dob:prompt("Naissance"),
+    grade:prompt("Grade"),
+    rio:prompt("RIO"),
+    date:prompt("Intégration"),
+    statut:prompt("APJ/APJA/OPJ")
+  };
+  employees.push(e);
+  save();renderEmployees();
+}
+
+function renderEmployees(){
+  document.getElementById("employees").innerHTML=
+  employees.map((e,i)=>`<div class='card'>${e.nom} ${e.prenom} - ${e.grade} (${e.statut})</div>`).join("");
+}
+
+// ---------------- RH + HISTORIQUE ----------------
+function addRH(){
+  if(!currentUser.role.includes("COMMISSAIRE") && currentUser.role!=="FONDATEUR") return;
+
+  const item={
+    nom:prompt("Nom"),
+    type:prompt("Sanction / Promotion"),
+    reason:prompt("Raison"),
+    grade:prompt("Nouveau grade"),
+    by:currentUser.id,
+    date:new Date().toLocaleString()
+  };
+  rh.push(item);
+  save();renderRH();
+}
+
+function renderRH(){
+  document.getElementById("rhList").innerHTML=
+  rh.map(r=>`<div class='card'>${r.nom} - ${r.type} → ${r.grade}<br>${r.reason}<br><small>${r.by} | ${r.date}</small></div>`).join("");
+}
+
+// ---------------- SESSION ----------------
+function addSession(){
+  if(!currentUser.role.includes("LIEUTENANT") && currentUser.role!=="FONDATEUR") return;
+
+  const s={
+    title:prompt("Nom session"),
+    date:prompt("Date / heure"),
+    createdBy:currentUser.id
+  };
+  sessions.push(s);
+  save();renderSessions();
+}
+
+function renderSessions(){
+  document.getElementById("sessions").innerHTML=
+  sessions.map(s=>`<div class='card'>${s.title} - ${s.date}</div>`).join("");
+}
+
+// ---------------- FPR ----------------
+function addFPR(){
+  const f={
+    nom:prompt("Nom"),
+    reason:prompt("Raison"),
+    screen:prompt("Lien preuve"),
+    status:"OUVERT",
+    createdBy:currentUser.id
+  };
+  fpr.push(f);
+  save();renderFPR();
+}
+
+function renderFPR(){
+  document.getElementById("fprList").innerHTML=
+  fpr.map((f,i)=>
+  `<div class='card'>${f.nom}<br>${f.reason}<br><a href='${f.screen}' target='_blank'>preuve</a><br>Status: ${f.status}
+  ${currentUser.role==="OPJ"||currentUser.role==="FONDATEUR" ? `<button onclick="fpr[${i}].status='CLOS';save();renderFPR()">Conclure</button>`:""}</div>`
+  ).join("");
+}
+
+// ---------------- USERS ----------------
+function addUser(){
+  if(currentUser.role!=="FONDATEUR") return;
+
+  const u={
+    id:prompt("Identifiant"),
+    pass:prompt("Mot de passe"),
+    role:prompt("Grade (APJ/APJA/OPJ/LIEUTENANT/COMMISSAIRE)")
+  };
+  users.push(u);
+  save();renderUsers();
+}
+
+function renderUsers(){
+  document.getElementById("users").innerHTML=
+  users.map(u=>`<div class='card'>${u.id} - ${u.role}</div>`).join("");
+}
+
+// ---------------- ALL ----------------
+function renderAll(){
+  renderEmployees();
+  renderRH();
+  renderSessions();
+  renderFPR();
+  renderUsers();
+}
+</script>
+
+</body>
+</html>
